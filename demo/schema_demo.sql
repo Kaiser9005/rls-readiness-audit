@@ -32,6 +32,8 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
 -- ── Tenant predicate ─────────────────────────────────────────────────────────────────────────
 -- The current tenant is read from a transaction-local setting. Invoker rights: not a finding.
+-- SIMULATED identity: a role can change this setting itself. The demonstration shows what each policy
+-- shape does for a given tenant; it does not show a trusted way to know which tenant is calling.
 CREATE FUNCTION public.current_org() RETURNS uuid
 LANGUAGE sql STABLE
 AS $fn$ SELECT nullif(current_setting('demo.current_org', true), '')::uuid $fn$;
@@ -228,10 +230,11 @@ CREATE FUNCTION public.org_customer_count(p_org uuid) RETURNS bigint
 LANGUAGE sql STABLE SECURITY DEFINER
 AS $fn$ SELECT count(*) FROM public.customers WHERE organization_id = p_org $fn$;
 
--- Negative case: SECURITY DEFINER with a pinned search_path. No finding.
+-- Negative case: SECURITY DEFINER with a pinned search_path. No finding, and yet the function counts the
+-- tasks of any tenant it is asked for: a pinned search_path does not check the caller's tenant.
 CREATE FUNCTION public.org_task_count(p_org uuid) RETURNS bigint
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog, pg_temp
 AS $fn$ SELECT count(*) FROM public.tasks WHERE organization_id = p_org $fn$;
 
 -- ── Grants ───────────────────────────────────────────────────────────────────────────────────

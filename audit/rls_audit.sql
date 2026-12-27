@@ -38,13 +38,13 @@
 -- A single UNION-ALL result set: (severity, check, object, detail, remediation).
 WITH
 
--- CHECK 1 (CRITICAL): tables with RLS DISABLED. The Postgres default is rls=off. Where the
--- application roles hold grants on the table (on some platforms they do by default — check yours),
--- an RLS-off table is readable and writable across tenants by those roles.
+-- CHECK 1 (CRITICAL): tables with RLS DISABLED. The Postgres default is rls=off. No row-level filter
+-- applies: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege acts on the rows of
+-- every tenant. Default grants vary by platform and configuration: check yours.
 c1 AS (
   SELECT 'CRITICAL' sev, 'rls-disabled' chk,
          n.nspname||'.'||c.relname obj,
-         'RLS is NOT enabled — the database filters no row of this table: a role that holds a grant on it reads or writes the rows of every tenant; check the grants' detail,
+         'RLS is NOT enabled — no row-level filter applies to this table: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege on it acts on the rows of every tenant; check those privileges' detail,
          'ALTER TABLE '||quote_ident(n.nspname)||'.'||quote_ident(c.relname)||' ENABLE ROW LEVEL SECURITY;' remediation
   FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
   WHERE n.nspname = 'public' AND c.relkind = 'r'
@@ -53,14 +53,15 @@ c1 AS (
 ),
 
 -- CHECK 2 (MEDIUM): RLS enabled but ZERO policies. RLS-on + no-policy = deny-all for every role
--- that is subject to RLS (not the table owner, not a superuser, not BYPASSRLS). Nothing leaks.
+-- that is subject to RLS. Superusers and BYPASSRLS roles are not; a table owner is only when FORCE ROW
+-- LEVEL SECURITY is set. Nothing leaks.
 -- The risk is what can come next: the application cannot read the table, and a permissive
 -- USING(true) added to restore access would open it to every tenant. A drift risk, graded MEDIUM
 -- by the definition above.
 c2 AS (
   SELECT 'MEDIUM' sev, 'rls-on-no-policy' chk,
          n.nspname||'.'||c.relname obj,
-         'RLS enabled but no policy defined — roles subject to RLS (not the table owner, not a superuser, not BYPASSRLS) get no row and can write none, whatever their grants: not a leak; the risk is an over-wide policy added later to restore access' detail,
+         'RLS enabled but no policy defined — roles subject to RLS get no row and can write none, whatever their grants (superusers and BYPASSRLS roles are not subject to it, nor is the table owner unless FORCE ROW LEVEL SECURITY is set): not a leak; the risk is an over-wide policy added later to restore access' detail,
          'Add a tenant-scoped policy: USING (tenant_id = <your tenant predicate>)' remediation
   FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
   WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity
@@ -68,7 +69,8 @@ c2 AS (
 ),
 
 -- CHECK 3: permissive USING(true) policies. The table has RLS on AND a policy, so an "is RLS on?"
--- checkbox passes, but the policy lets every row through. Detect USING that is literally `true`
+-- checkbox passes, but this policy filters no existing row for its command. An explicit WITH CHECK may
+-- still limit the rows written. Detect USING that is literally `true`
 -- (whitespace-tolerant).
 -- Only PERMISSIVE policies are reported: a RESTRICTIVE policy is AND-ed with the others, so a
 -- RESTRICTIVE USING(true) restricts nothing but opens nothing either.
@@ -117,7 +119,7 @@ c3 AS (
 c3b AS (
   SELECT 'HIGH' sev, 'using-true-restricted' chk,
          schemaname||'.'||tablename||' ['||policyname||']' obj,
-         'Permissive '||cmd||' policy has USING (true); '||narrowing::text||' RESTRICTIVE policy(ies) with an expression cover the same command and roles ('||array_to_string(roles, ' ')||') — the isolation rests on those expression(s) alone, and the catalog does not tell whether they scope by tenant: verify the isolation before a second tenant uses this table' detail,
+         'Permissive '||cmd||' policy has USING (true); '||narrowing::text||' RESTRICTIVE policy(ies) with an expression cover the same command and roles ('||array_to_string(roles, ' ')||') — any filter on existing rows comes from those expression(s), and the catalog tells neither whether they scope by tenant nor whether they narrow anything: verify the isolation before a second tenant uses this table' detail,
          'Review the RESTRICTIVE expression(s); prefer a tenant predicate in the permissive policy itself' remediation
   FROM c3_base
   WHERE narrowing > 0
@@ -188,13 +190,14 @@ c5 AS (
 
 -- CHECK 6 (HIGH): SECURITY DEFINER functions without a locked search_path. A DEFINER function runs
 -- with the owner's privileges; if its search_path is mutable, a caller who can create objects in a
--- schema of that path can shadow a table/function it references. A pinned search_path closes this.
--- Catalog check only: no escalation is attempted.
+-- schema of that path can shadow a table/function it references. A fixed search_path that holds only
+-- trusted schemas, with pg_temp last, closes this. LIMIT: the check sees only that a search_path is set,
+-- not which schemas it holds, nor who may create objects in them. No escalation is attempted.
 c6 AS (
   SELECT 'HIGH' sev, 'definer-mutable-search-path' chk,
          n.nspname||'.'||p.proname obj,
          'SECURITY DEFINER function without a pinned search_path — privilege-escalation surface. Catalog check only: whether it can be exploited depends on who may execute it and who may create objects in a schema of its search path' detail,
-         'ALTER FUNCTION '||quote_ident(n.nspname)||'.'||quote_ident(p.proname)||'(...) SET search_path = public, pg_temp;' remediation
+         'ALTER FUNCTION '||quote_ident(n.nspname)||'.'||quote_ident(p.proname)||'(...) SET search_path = pg_catalog, pg_temp; -- then schema-qualify every reference; if another schema stays in the path, check who holds CREATE on it' remediation
   FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid
   WHERE n.nspname = 'public' AND p.prosecdef
     AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) cfg WHERE cfg LIKE 'search_path=%')
@@ -202,7 +205,8 @@ c6 AS (
 
 -- CHECK 7 (MEDIUM): anon role with write grants on a public table. Even with RLS, an explicit
 -- INSERT/UPDATE/DELETE grant to anon is a defense-in-depth smell (and a foot-gun if a permissive
--- policy ever lands). Belt-and-suspenders: revoke anon writes unless a public form genuinely needs it.
+-- policy ever lands). LIMIT: only explicit table-level grants to anon that the auditing session can see;
+-- privileges held through another role or through PUBLIC are outside this check. Belt-and-suspenders: revoke anon writes unless a public form genuinely needs it.
 c7 AS (
   SELECT DISTINCT 'MEDIUM' sev, 'anon-write-grant' chk,
          table_schema||'.'||table_name obj,

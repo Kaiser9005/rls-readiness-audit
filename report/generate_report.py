@@ -255,7 +255,7 @@ def build_html(rows, client, date_str, attempts=None, credit=True, notice=None, 
 {behaviour}
 <footer>
  <b>Method.</b> The audit inspects Postgres catalog metadata only (pg_class, pg_policies, pg_proc,
- information_schema) — it never reads, writes, or modifies your data or policies. The 7 checks (two
+ information_schema), policy definitions included. It reads no application row and modifies nothing. The 7 checks (two
  of them in two variants) look for: RLS disabled; RLS enabled with no policy; permissive USING(true),
  alone or narrowed by a restrictive policy; write policies with WITH CHECK (true), and policies with
  no expression; tables with no tenant column; SECURITY DEFINER functions with a mutable search_path;
@@ -270,11 +270,14 @@ def build_html(rows, client, date_str, attempts=None, credit=True, notice=None, 
  do not see every way to write a permissive policy (an expression that is always true without being
  the literal <code>true</code>, for instance). The value is the triaged shortlist and a suggested
  remediation to adapt (the tenant predicate and the function signatures are yours to fill in), not a
- verdict that replaces review. Re-run after fixes to confirm closure.<br><br>
+ verdict that replaces review. After fixes, re-run the same catalog checks, then verify the effective
+ access with read and write tests per role.<br><br>
  <b>Not covered.</b> The audit does not look at: row data (never read); schemas other than
  <code>public</code>; views and materialized views, and, for the checks on RLS status and on tenant
  columns, partitioned and foreign tables; FORCE ROW LEVEL SECURITY, and what a table owner or a
- BYPASSRLS role can do; grants other than the write grants of the <code>anon</code> role (no
+ BYPASSRLS role can do; the schemas held by a pinned search_path, and who may create objects in them;
+ grants other than the explicit table-level write grants to the <code>anon</code> role that the auditing
+ session can see (nothing held through another role or through PUBLIC, no
  column-level grant, no grant of another role); who may execute a function; whether the expression
  of a restrictive policy scopes by tenant; a permissive policy shared by several roles and narrowed
  by one restrictive policy per role (reported as not narrowed — a known limit); storage, API keys,

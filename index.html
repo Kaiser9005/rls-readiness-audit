@@ -45,8 +45,8 @@
 <section id="why"><div class="wrap">
   <h2>One bad policy and tenant A reads tenant B's data</h2>
   <p class="lead">In multi-tenant SaaS, row-level security <em>is</em> the product boundary. Postgres
-  ships RLS <strong>off by default</strong>, and most managed Postgres grants broad table access by
-  default — so the gap between "we have RLS" and "RLS actually isolates tenants" is where the
+  ships RLS <strong>off by default</strong>, and default grants vary by platform and
+  configuration — so the gap between "we have RLS" and "RLS actually isolates tenants" is where the
   incident lives. This audit finds that gap while it's still cheap to close.</p>
   <div class="anchor"><strong>What this replaces:</strong> a security consultant's multi-tenant
   review runs <strong>$1,500–5,000+</strong> and weeks of calendar time. This is a focused,
@@ -57,19 +57,19 @@
   <h2>What the audit checks</h2>
   <p class="lead">Seven catalog patterns to verify. Each one can expose tenant data, or deserves a review:</p>
   <ul class="checks">
-    <li><strong>RLS disabled</strong> — tables open to any role with grants <span style="color:var(--crit)">(critical)</span></li>
+    <li><strong>RLS disabled</strong> — no row-level filter: any role with read or write privileges acts on every tenant's rows <span style="color:var(--crit)">(critical)</span></li>
     <li><strong>RLS on, zero policies</strong> — roles subject to RLS get no row, so nothing leaks; flagged as a drift risk, the too-wide policy added later to restore access (medium)</li>
-    <li><strong>Permissive <code>USING(true)</code> policies</strong> — "RLS theatre": the checkbox passes, the policy enforces nothing <span style="color:var(--crit)">(critical)</span></li>
+    <li><strong>Permissive <code>USING(true)</code> policies</strong> — "RLS theatre": the checkbox passes, the policy filters no existing row <span style="color:var(--crit)">(critical; high when a restrictive policy may narrow it)</span></li>
     <li><strong>Write policies with <code>WITH CHECK (true)</code></strong> — no tenant condition on written rows; whether a cross-tenant write goes through also depends on grants, on the statement and on restrictive policies <span style="color:var(--crit)">(critical, to verify)</span></li>
-    <li><strong>Tables with no tenant column</strong> — un-scopable data (or unflagged global reference)</li>
+    <li><strong>Tables with no recognized tenant column</strong> — to classify: isolated through a parent table, a tenant column under another name, shared reference data, or un-scoped tenant data</li>
     <li><strong>SECURITY DEFINER + mutable <code>search_path</code></strong> — a privilege-escalation surface</li>
     <li><strong>anon write grants</strong> — defense-in-depth foot-gun</li>
   </ul>
   <div class="honest"><strong>Honest about what a finding is.</strong> Each finding flags a
   <em>pattern worth a human's eyes</em>, not a guaranteed bug — a deliberate <code>USING(true)</code>
   on shared reference data is fine, for instance. The value is a triaged shortlist + suggested
-  remediation SQL + the judgment to tell a real leak from an intentional one. You can re-run the
-  audit after fixes to confirm closure.</div>
+  remediation SQL + the judgment to tell a real leak from an intentional one. After fixes, re-run
+  the same checks, then verify the effective access with read and write tests per role.</div>
 </div></section>
 
 <section id="deliver"><div class="wrap">
@@ -77,7 +77,7 @@
   <div class="grid">
     <div class="card"><h3>📋 A triaged report</h3><p>Findings grouped CRITICAL → HIGH → MEDIUM, each with the object, why it matters, and a suggested fix. The cover says what to verify before launch.</p></div>
     <div class="card"><h3>🔧 Suggested remediation</h3><p>Every finding comes with a suggested fix: SQL to adapt (the tenant predicate and the function signatures are yours to fill in), or what to classify first.</p></div>
-    <div class="card"><h3>🔒 Read-only + safe on prod</h3><p>The audit reads catalog metadata only (<code>pg_policies</code>, <code>pg_class</code>). It never reads, writes, or changes your data or policies.</p></div>
+    <div class="card"><h3>🔒 Read-only + safe on prod</h3><p>The audit reads catalog metadata only (<code>pg_policies</code>, <code>pg_class</code>). It reads policy definitions, not application rows, and changes nothing.</p></div>
     <div class="card"><h3>🔁 Re-runnable</h3><p>You keep the audit script. Re-run it in CI after every migration to catch these patterns when they come back.</p></div>
   </div>
 </div></section>
@@ -90,8 +90,8 @@
     <div class="tier feature"><div class="amt">$1,500</div><div class="per">Audit + fix — fixed fee</div>
       <ul><li>Everything in the audit</li><li>I write + PR the remediation migrations</li><li>Before/after re-audit, same checks</li><li>A CI check that re-runs the audit</li><li>1 follow-up review</li></ul></div>
   </div>
-  <p style="margin-top:1.2rem"><a class="cta" href="https://github.com/Kaiser9005">Book an audit — DM me on GitHub →</a></p>
-  <p style="font-size:.85rem;color:#888">Open an issue or start a discussion on any of my repos, or reach me through my <a href="https://github.com/Kaiser9005">GitHub profile</a>. (Dedicated booking email coming soon.)</p>
+  <p style="margin-top:1.2rem"><a class="cta" href="https://github.com/Kaiser9005">Book an audit — contact me on GitHub →</a></p>
+  <p style="font-size:.85rem;color:#888">Open an issue or start a discussion on any of my repos, or reach me through my <a href="https://github.com/Kaiser9005">GitHub profile</a>. Issues are public: never post credentials, schema details or audit findings there. (Dedicated booking email coming soon.)</p>
 </div></section>
 
 <section id="proof"><div class="wrap">

@@ -1,14 +1,15 @@
 -- cross_tenant_operations.sql — READ and WRITE operations really executed by ordinary roles on the demo.
 --
 -- The audit engine only reads the catalog. This script records what PostgreSQL actually does with
--- each policy shape of schema_demo.sql, so that every finding (and every non-finding) of the
--- engine can be set against an observed behaviour on this database, not only against a reading of
--- the documentation. It proves nothing about any other database.
+-- the policy shapes of schema_demo.sql, so that the findings on policies can be set against an observed
+-- behaviour on this database, not only against a reading of the documentation. Checks 5 and 6 remain
+-- catalog checks. It proves nothing about any other database.
 --
 -- Run after schema_demo.sql, as a superuser, in the throwaway database:
 --   psql -X -q -t --csv -v ON_ERROR_STOP=1 -d rls_demo -f cross_tenant_operations.sql > operations.csv
 -- Output: one CSV line per line below: n, operation, expected, observed, kind.
--- Everything runs inside one transaction that is ROLLED BACK: the database is left unchanged.
+-- Everything runs inside one transaction that is ROLLED BACK: table contents are restored, identity
+-- sequences may advance.
 --
 -- 32 lines = 2 role checks + 30 operations. The "kind" column says what each line is:
 --   role check      the line only verifies which role runs the operations (n 0 and 29)

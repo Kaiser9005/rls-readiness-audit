@@ -8,8 +8,8 @@ against the $1,500–5,000 security-consultant anchor as a focused **$500 audit 
 
 | File | Role |
 |---|---|
-| `index.html` | the **landing / sales page** — outcome-framed, honest about what a finding is, priced vs the consultant anchor. CTA routes to GitHub (DM / issues) — no email exposed; add a booking email later. Host on GitHub Pages / Netlify / anywhere static. |
-| `audit/rls_audit.sql` | the **audit engine** — read-only, runs against the buyer's live DB, emits findings. Inspects catalog metadata only; never touches row data or policies. |
+| `index.html` | the **landing / sales page** — outcome-framed, honest about what a finding is, priced vs the consultant anchor. CTA routes to GitHub (profile / issues, never for credentials, schema details or findings) — no email exposed; add a booking email later. Host on GitHub Pages / Netlify / anywhere static. |
+| `audit/rls_audit.sql` | the **audit engine** — read-only, runs against the buyer's live DB, emits findings. Reads catalog metadata only, policy definitions included; reads no application row and changes nothing. |
 | `report/generate_report.py` | the **report generator** — turns the audit's CSV output into a client-grade HTML report (→ Print-to-PDF, or `--pdf` with weasyprint/wkhtmltopdf). |
 | `demo/` | the **demonstration** — an invented database, the operations run on it, the expected outputs and three sample reports. |
 
@@ -31,13 +31,13 @@ data. That's a selling point: a security-conscious buyer doesn't have to give yo
 
 ## The 7 checks (what each one looks for, and how it is graded)
 
-1. **RLS disabled** (CRITICAL) — Postgres defaults RLS off; managed Postgres grants broad access → an RLS-off table is open to any role with grants.
+1. **RLS disabled** (CRITICAL) — Postgres defaults RLS off → no row-level filter applies: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege acts on every tenant's rows. Default grants vary by platform and configuration.
 2. **RLS on, no policy** (MEDIUM) — roles subject to RLS get no row and can write none: nothing leaks. Flagged as a drift risk: an over-wide policy added later to restore access.
-3. **Permissive `USING(true)`** (CRITICAL) — RLS theatre: enabled, has a policy, enforces nothing. Graded HIGH when a restrictive policy narrows it: the isolation then rests on that policy alone.
+3. **Permissive `USING(true)`** (CRITICAL) — RLS theatre: enabled, has a policy, and that policy filters no existing row for its command. HIGH when the check finds a matching restrictive expression. Verify the effective access, any explicit `WITH CHECK` included.
 4. **Write policy that accepts any row: `WITH CHECK (true)`** (CRITICAL, to verify) — the policy puts no tenant condition on written rows. Whether a cross-tenant write goes through also depends on the table grants, on the statement and on restrictive policies. A policy with `USING` and no `WITH CHECK` is not reported: PostgreSQL reuses `USING` as the check on written rows, so that policy is as good as its `USING`. A policy with no expression at all is reported apart (MEDIUM): it admits no row.
-5. **No tenant column** (HIGH) — can't be tenant-scoped; confirm it's global reference, not un-scoped tenant data.
-6. **SECURITY DEFINER + mutable `search_path`** (HIGH) — privilege-escalation surface.
-7. **anon write grants** (MEDIUM) — defense-in-depth foot-gun.
+5. **No recognized tenant column** (HIGH) — to classify: isolated through a parent table, a tenant column under another name, shared reference data, or un-scoped tenant data.
+6. **SECURITY DEFINER + mutable `search_path`** (HIGH) — privilege-escalation surface. The check sees only that a `search_path` is set, not whether its schemas are trusted.
+7. **anon write grants** (MEDIUM) — defense-in-depth foot-gun. Explicit table-level grants only, as seen by the auditing session.
 
 ## Honesty (the differentiator)
 
