@@ -2,7 +2,7 @@
 """generate_report.py — turn rls_audit.sql findings into a client-grade HTML/PDF report.
 
 Pipeline:
-    psql "$DATABASE_URL" -t -A -F',' -f audit/rls_audit.sql > findings.csv
+    psql "$DATABASE_URL" -X -q -t --csv -f audit/rls_audit.sql > findings.csv
     python3 report/generate_report.py findings.csv --client "Acme Corp" --out report.html
 
 Produces a self-contained, brandable HTML report (no external assets). Open it in a browser and
@@ -17,8 +17,8 @@ from pathlib import Path
 SEV_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "INFO"]
 SEV_COLOR = {"CRITICAL": "#c0392b", "HIGH": "#e67e22", "MEDIUM": "#f1c40f", "INFO": "#3498db"}
 SEV_BLURB = {
-    "CRITICAL": "A tenant can read or write another tenant's data today. Fix before launch.",
-    "HIGH": "A likely isolation gap or privilege-escalation surface. Fix before scaling.",
+    "CRITICAL": "Findings to verify: a pattern that, if confirmed, lets a tenant read or write another tenant's data. Verify, then fix before launch.",
+    "HIGH": "Findings to verify: an isolation gap to classify, or a privilege-escalation surface. Verify before a second tenant onboards.",
     "MEDIUM": "A hardening gap (defense-in-depth) or drift risk. Schedule it.",
     "INFO": "Posture metric, not a defect.",
 }
@@ -48,16 +48,19 @@ def build_html(rows, client, date_str):
     defects = counts["CRITICAL"] + counts["HIGH"] + counts["MEDIUM"]
     posture = next((r["detail"] for r in rows if r["check"] == "posture"), "")
 
-    # readiness verdict (honest, not theatre)
+    # verdict: it grades findings to verify, it never states an exposure the catalog cannot show
     if counts["CRITICAL"] > 0:
-        verdict, vcolor = "NOT LAUNCH-READY", SEV_COLOR["CRITICAL"]
-        vline = f"{counts['CRITICAL']} CRITICAL cross-tenant exposure(s) must be closed before any tenant onboards."
+        verdict, vcolor = "NOT LAUNCH-READY UNTIL VERIFIED", SEV_COLOR["CRITICAL"]
+        vline = (f"{counts['CRITICAL']} CRITICAL finding(s) to verify: each is a catalog pattern that, if confirmed, "
+                 "exposes one tenant's data to another. Close or clear them before any tenant onboards.")
     elif counts["HIGH"] > 0:
-        verdict, vcolor = "HARDENING NEEDED", SEV_COLOR["HIGH"]
-        vline = f"No CRITICAL leaks, but {counts['HIGH']} HIGH isolation gap(s) to close before scaling beyond the first tenant."
+        verdict, vcolor = "REVIEW NEEDED", SEV_COLOR["HIGH"]
+        vline = (f"No CRITICAL finding on the 7 checks; {counts['HIGH']} HIGH finding(s) to classify, verify and close "
+                 "before a second tenant onboards.")
     else:
-        verdict, vcolor = "LAUNCH-READY (RLS posture)", "#27ae60"
-        vline = "No CRITICAL or HIGH RLS findings. Address any MEDIUM hardening items on schedule."
+        verdict, vcolor = "NO CRITICAL OR HIGH FINDING (7 checks)", "#27ae60"
+        vline = ("No CRITICAL or HIGH finding on the 7 checks. This is not a full security review: "
+                 "address any MEDIUM item on schedule.")
 
     cards = "".join(
         f'<div class="card" style="border-top:4px solid {SEV_COLOR[s]}">'
@@ -78,7 +81,7 @@ def build_html(rows, client, date_str):
         sections += (
             f'<h2 style="color:{SEV_COLOR[s]}">{s} <span class=cnt>({len(srows)})</span></h2>'
             f'<p class=blurb>{esc(SEV_BLURB[s])}</p>'
-            f'<table><thead><tr><th>Check</th><th>Object</th><th>Why it matters</th><th>Remediation</th></tr></thead>'
+            f'<table><thead><tr><th>Check</th><th>Object</th><th>Why it matters</th><th>Suggested remediation</th></tr></thead>'
             f'<tbody>{body}</tbody></table>'
         )
 
@@ -104,21 +107,28 @@ def build_html(rows, client, date_str):
    th,.card .n{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
 </style></head><body>
 <h1>Multi-Tenant RLS Readiness Audit</h1>
-<p class=sub>Prepared for <b>{esc(client)}</b> · {esc(date_str)} · read-only schema audit (no row data accessed)</p>
+<p class=sub>Prepared for <b>{esc(client)}</b> · {esc(date_str)} · read-only catalog audit (no row data accessed)</p>
 <div class=verdict><b>{verdict}</b><br>{esc(vline)}</div>
 <div class=posture>📊 {esc(posture)}</div>
 <div class=cards>{cards}</div>
 {sections}
 <footer>
  <b>Method.</b> This audit inspects Postgres catalog metadata only (pg_class, pg_policies, pg_proc,
- information_schema) — it never reads, writes, or modifies your data or policies. The 7 checks target
- the failure modes that actually leak tenant data: RLS disabled, RLS-on-but-no-policy, permissive
- USING(true), write policies without WITH CHECK, tables with no tenant column, SECURITY DEFINER
- functions with a mutable search_path, and anon write grants.<br><br>
- <b>Caveat (honest).</b> A finding flags a <i>pattern worth a human's eyes</i>, not a guaranteed bug —
- e.g. a USING(true) on a deliberately-shared reference table, or a no-WITH-CHECK on a read-only ALL
- policy, are intentional. The value is the triaged shortlist + the exact remediation SQL, not a
- verdict that replaces review. Re-run after fixes to confirm closure.<br><br>
+ information_schema) — it never reads, writes, or modifies your data or policies. The 7 checks (two
+ of them in two variants) look for: RLS disabled; RLS enabled with no policy; permissive USING(true),
+ alone or narrowed by a restrictive policy; write policies with WITH CHECK (true), and policies with
+ no expression; tables with no tenant column; SECURITY DEFINER functions with a mutable search_path;
+ anon write grants.<br><br>
+ <b>Limits.</b> Every finding is a <i>finding to verify</i>: a pattern worth a human's eyes, not a
+ demonstrated exposure — e.g. a USING(true) on a deliberately-shared reference table is intentional,
+ and a table with no tenant column may be isolated through its parent table. No cross-tenant read or
+ write is attempted: the catalog shows neither that a read is isolated nor that a write goes through.
+ Whether an operation succeeds depends on the command, on the table grants and on the way all the
+ policies of the table combine. The 7 checks do not see every way to write a permissive policy (an
+ expression that is always true without being the literal <code>true</code>, for instance). The value
+ is the triaged shortlist and a suggested remediation to adapt (the tenant predicate and the function
+ signatures are yours to fill in), not a verdict that replaces review. Re-run after fixes to confirm
+ closure.<br><br>
  Audit by <a href="https://github.com/Kaiser9005">Kaiser9005</a>.
 </footer>
 </body></html>"""

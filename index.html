@@ -55,12 +55,12 @@
 
 <section id="what"><div class="wrap">
   <h2>What the audit checks</h2>
-  <p class="lead">Seven failure modes that actually leak tenant data in production, in order of blast radius:</p>
+  <p class="lead">Seven catalog patterns to verify. Each one can expose tenant data, or deserves a review:</p>
   <ul class="checks">
     <li><strong>RLS disabled</strong> — tables open to any role with grants <span style="color:var(--crit)">(critical)</span></li>
-    <li><strong>RLS on, zero policies</strong> — a latent gap about to be opened too wide <span style="color:var(--crit)">(critical)</span></li>
-    <li><strong><code>USING(true)</code> policies</strong> — "RLS theatre": the checkbox passes, the policy enforces nothing <span style="color:var(--crit)">(critical)</span></li>
-    <li><strong>Write policies without <code>WITH CHECK</code></strong> — read-isolated but a user can write <em>into</em> another tenant</li>
+    <li><strong>RLS on, zero policies</strong> — roles subject to RLS get no row, so nothing leaks; flagged as a drift risk, the too-wide policy added later to restore access (medium)</li>
+    <li><strong>Permissive <code>USING(true)</code> policies</strong> — "RLS theatre": the checkbox passes, the policy enforces nothing <span style="color:var(--crit)">(critical)</span></li>
+    <li><strong>Write policies with <code>WITH CHECK (true)</code></strong> — no tenant condition on written rows; whether a cross-tenant write goes through also depends on grants, on the statement and on restrictive policies <span style="color:var(--crit)">(critical, to verify)</span></li>
     <li><strong>Tables with no tenant column</strong> — un-scopable data (or unflagged global reference)</li>
     <li><strong>SECURITY DEFINER + mutable <code>search_path</code></strong> — a privilege-escalation surface</li>
     <li><strong>anon write grants</strong> — defense-in-depth foot-gun</li>
@@ -97,12 +97,11 @@
 <section id="proof"><div class="wrap">
   <h2>Why me</h2>
   <div class="proof">
-   I run this exact audit on a production multi-tenant ERP: <strong>447 Postgres tables, 446 of them
-   RLS-enabled</strong> (the one exception is a PostGIS system table), <strong>846 RLS policies</strong>
-   under a single uniform tenant-isolation predicate, hardened through a full SaaS-launch RLS campaign
-   (permissive-overlay sweep, SECURITY-DEFINER <code>search_path</code> locking, shared-reference-table
-   hardening). The audit script here is the tool I use on my own system — see the miniature of the
-   pattern in <a href="https://github.com/Kaiser9005/fastapi-supabase-multitenant-starter">fastapi-supabase-multitenant-starter</a>.
+   Every check was run on an invented two-tenant database, PostgreSQL 15, with positive and negative
+   cases. For the policy checks, reads and writes run by ordinary roles showed what that database does
+   with each policy shape, and the checks are graded from it. Nothing here was measured on a customer's
+   database. A miniature of the tenant-isolation pattern:
+   <a href="https://github.com/Kaiser9005/fastapi-supabase-multitenant-starter">fastapi-supabase-multitenant-starter</a>.
   </div>
 </div></section>
 

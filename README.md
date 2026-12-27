@@ -16,7 +16,7 @@ against the $1,500–5,000 security-consultant anchor as a focused **$500 audit 
 
 ```bash
 # 1) Run the read-only audit against the client's DB (you, or them on a screen-share):
-psql "$DATABASE_URL" -t -A -F',' -f audit/rls_audit.sql > findings.csv
+psql "$DATABASE_URL" -X -q -t --csv -f audit/rls_audit.sql > findings.csv
 
 # 2) Generate the branded report:
 python3 report/generate_report.py findings.csv --client "Client Name" --out client-rls-audit.html
@@ -28,12 +28,12 @@ python3 report/generate_report.py findings.csv --client "Client Name" --out clie
 The audit script is **safe to hand to the client to run themselves** — it's read-only and reads no
 data. That's a selling point: a security-conscious buyer doesn't have to give you DB credentials.
 
-## The 7 checks (and why each one is the leak)
+## The 7 checks (what each one looks for, and how it is graded)
 
 1. **RLS disabled** (CRITICAL) — Postgres defaults RLS off; managed Postgres grants broad access → an RLS-off table is open to any role with grants.
-2. **RLS on, no policy** (CRITICAL) — deny-all for normal roles, but a latent gap teams "fix" with a too-wide policy.
-3. **`USING(true)`** (CRITICAL) — RLS theatre: enabled, has a policy, enforces nothing.
-4. **Write policy, no `WITH CHECK`** (HIGH) — read-isolated but a user can write rows *into* another tenant.
+2. **RLS on, no policy** (MEDIUM) — roles subject to RLS get no row and can write none: nothing leaks. Flagged as a drift risk: an over-wide policy added later to restore access.
+3. **Permissive `USING(true)`** (CRITICAL) — RLS theatre: enabled, has a policy, enforces nothing. Graded HIGH when a restrictive policy narrows it: the isolation then rests on that policy alone.
+4. **Write policy that accepts any row: `WITH CHECK (true)`** (CRITICAL, to verify) — the policy puts no tenant condition on written rows. Whether a cross-tenant write goes through also depends on the table grants, on the statement and on restrictive policies. A policy with `USING` and no `WITH CHECK` is not reported: PostgreSQL reuses `USING` as the check on written rows, so that policy is as good as its `USING`. A policy with no expression at all is reported apart (MEDIUM): it admits no row.
 5. **No tenant column** (HIGH) — can't be tenant-scoped; confirm it's global reference, not un-scoped tenant data.
 6. **SECURITY DEFINER + mutable `search_path`** (HIGH) — privilege-escalation surface.
 7. **anon write grants** (MEDIUM) — defense-in-depth foot-gun.
@@ -41,15 +41,17 @@ data. That's a selling point: a security-conscious buyer doesn't have to give yo
 ## Honesty (the differentiator)
 
 A finding flags a **pattern worth a human's eyes**, not a guaranteed bug. A deliberate `USING(true)`
-on shared reference data, or a no-`WITH CHECK` on a read-only `ALL` policy, are intentional — the
-report says so. The deliverable's value is the **triaged shortlist + exact remediation SQL + the
+on shared reference data is intentional, and a table with no tenant column may be isolated through
+its parent — the report says so. The deliverable's value is the **triaged shortlist + exact remediation SQL + the
 judgment to tell a real leak from an intentional one**, plus a re-runnable script for CI. That candor
 is what separates this from a scanner that dumps 200 false positives.
 
-## Dogfooded
+## How it was tested
 
-This audit script is the one run against a production multi-tenant ERP (447 tables, 446 RLS-enabled,
-846 policies). Numbers trace to `../../PROOF-ARTIFACTS.md`. The pattern in miniature:
+Every check was run on an invented two-tenant database, PostgreSQL 15, with positive and negative
+cases. For the policy checks, reads and writes run by ordinary roles showed what that database does
+with each policy shape, and the checks are graded from it. Checks 5 and 6 are catalog checks only.
+Nothing here was measured on a customer's database. A miniature of the tenant-isolation pattern:
 [fastapi-supabase-multitenant-starter](https://github.com/Kaiser9005/fastapi-supabase-multitenant-starter).
 
 ## To publish as a public lead-magnet (optional, you decide)
