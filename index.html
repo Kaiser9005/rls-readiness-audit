@@ -57,7 +57,7 @@
   <h2>What the audit checks</h2>
   <p class="lead">Seven catalog patterns to verify. Each one can expose tenant data, or deserves a review:</p>
   <ul class="checks">
-    <li><strong>RLS disabled</strong> — no row-level filter: any role with read or write privileges acts on every tenant's rows <span style="color:var(--crit)">(critical)</span></li>
+    <li><strong>RLS disabled</strong> — no RLS filter applies; what a role can do across tenants depends on its privileges <span style="color:var(--crit)">(critical)</span></li>
     <li><strong>RLS on, zero policies</strong> — roles subject to RLS get no row, so nothing leaks; flagged as a drift risk, the too-wide policy added later to restore access (medium)</li>
     <li><strong>Permissive <code>USING(true)</code> policies</strong> — "RLS theatre": the checkbox passes, the policy filters no existing row <span style="color:var(--crit)">(critical; high when a restrictive policy may narrow it)</span></li>
     <li><strong>Write policies with <code>WITH CHECK (true)</code></strong> — no tenant condition on written rows; whether a cross-tenant write goes through also depends on grants, on the statement and on restrictive policies <span style="color:var(--crit)">(critical, to verify)</span></li>
@@ -86,7 +86,7 @@
   <h2>Pricing</h2>
   <div class="price">
     <div class="tier"><div class="amt">$500</div><div class="per">Audit — fixed fee</div>
-      <ul><li>Full 7-check audit of your live schema</li><li>Triaged report (HTML + PDF)</li><li>Suggested remediation for every finding</li><li>The re-runnable audit script, yours to keep</li><li>Same week</li></ul></div>
+      <ul><li>All seven catalog checks on your live <code>public</code> schema, within the documented limits</li><li>Triaged report (HTML + PDF)</li><li>Suggested remediation for every finding</li><li>The re-runnable audit script, yours to keep</li><li>Same week</li></ul></div>
     <div class="tier feature"><div class="amt">$1,500</div><div class="per">Audit + fix — fixed fee</div>
       <ul><li>Everything in the audit</li><li>I write + PR the remediation migrations</li><li>Before/after re-audit, same checks</li><li>A CI check that re-runs the audit</li><li>1 follow-up review</li></ul></div>
   </div>

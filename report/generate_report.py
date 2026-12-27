@@ -257,7 +257,7 @@ def build_html(rows, client, date_str, attempts=None, credit=True, notice=None, 
  <b>Method.</b> The audit inspects Postgres catalog metadata only (pg_class, pg_policies, pg_proc,
  information_schema), policy definitions included. It reads no application row and modifies nothing. The 7 checks (two
  of them in two variants) look for: RLS disabled; RLS enabled with no policy; permissive USING(true),
- alone or narrowed by a restrictive policy; write policies with WITH CHECK (true), and policies with
+ with or without a matching restrictive expression; write policies with WITH CHECK (true), and policies with
  no expression; tables with no tenant column; SECURITY DEFINER functions with a mutable search_path;
  anon write grants.<br><br>
  <b>Limits.</b> Every finding is a <i>finding to verify</i>: a pattern worth a human's eyes,

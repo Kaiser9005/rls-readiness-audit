@@ -7,8 +7,8 @@
 --   * check 2 regraded: RLS enabled with zero policies denies every row. It is a drift risk, not a
 --     leak, so it no longer carries the CRITICAL grade its own definition reserves for leaks.
 --   * check 3 limited to PERMISSIVE policies: a RESTRICTIVE policy USING (true) opens nothing.
---     A permissive USING (true) that a RESTRICTIVE policy narrows is reported apart (HIGH, to
---     classify: the catalog does not tell whether the restrictive expression scopes by tenant).
+--     A permissive USING (true) with a matching RESTRICTIVE expression is reported apart (HIGH, to
+--     classify: the check does not establish whether that expression narrows access by tenant).
 --   * policies that define no expression at all are reported apart (they admit no row).
 --
 -- WHAT IT DOES: read-only. Inspects your live schema's RLS posture and emits one findings table.
@@ -38,13 +38,13 @@
 -- A single UNION-ALL result set: (severity, check, object, detail, remediation).
 WITH
 
--- CHECK 1 (CRITICAL): tables with RLS DISABLED. The Postgres default is rls=off. No row-level filter
--- applies: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege acts on the rows of
--- every tenant. Default grants vary by platform and configuration: check yours.
+-- CHECK 1 (CRITICAL): tables with RLS DISABLED. The Postgres default is rls=off. No RLS filter then
+-- applies. What a role can do across tenants depends on its effective SELECT, INSERT, UPDATE and DELETE
+-- privileges. Default grants vary by platform and configuration: check yours.
 c1 AS (
   SELECT 'CRITICAL' sev, 'rls-disabled' chk,
          n.nspname||'.'||c.relname obj,
-         'RLS is NOT enabled — no row-level filter applies to this table: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege on it acts on the rows of every tenant; check those privileges' detail,
+         'RLS is NOT enabled — no RLS filter applies to this table: check which roles have effective SELECT, INSERT, UPDATE or DELETE privileges on it, and what cross-tenant operations those privileges permit' detail,
          'ALTER TABLE '||quote_ident(n.nspname)||'.'||quote_ident(c.relname)||' ENABLE ROW LEVEL SECURITY;' remediation
   FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
   WHERE n.nspname = 'public' AND c.relkind = 'r'
@@ -112,14 +112,14 @@ c3 AS (
   WHERE narrowing = 0
 ),
 
--- CHECK 3, second variant (HIGH): permissive USING(true) narrowed by at least one RESTRICTIVE
--- policy. The catalog cannot tell whether the restrictive expression scopes by tenant (a
+-- CHECK 3, second variant (HIGH): permissive USING(true) with at least one matching RESTRICTIVE
+-- expression. The catalog cannot tell whether the restrictive expression scopes by tenant (a
 -- restriction on a status column separates no tenant): an isolation gap to classify, and the
 -- isolation is to be verified before the table is opened to a second tenant.
 c3b AS (
   SELECT 'HIGH' sev, 'using-true-restricted' chk,
          schemaname||'.'||tablename||' ['||policyname||']' obj,
-         'Permissive '||cmd||' policy has USING (true); '||narrowing::text||' RESTRICTIVE policy(ies) with an expression cover the same command and roles ('||array_to_string(roles, ' ')||') — any filter on existing rows comes from those expression(s), and the catalog tells neither whether they scope by tenant nor whether they narrow anything: verify the isolation before a second tenant uses this table' detail,
+         'Permissive '||cmd||' policy has USING (true); '||narrowing::text||' RESTRICTIVE policy(ies) with an expression cover the same command and roles ('||array_to_string(roles, ' ')||') — they may filter existing rows, but this check does not establish whether they narrow access, enforce tenant isolation or account for every applicable restriction: verify the isolation before a second tenant uses this table' detail,
          'Review the RESTRICTIVE expression(s); prefer a tenant predicate in the permissive policy itself' remediation
   FROM c3_base
   WHERE narrowing > 0

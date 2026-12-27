@@ -26,12 +26,12 @@ python3 report/generate_report.py findings.csv --client "Client Name" --out clie
 #    Send the PDF. For the $1,500 tier, write the remediation migrations + re-run the same checks.
 ```
 
-The audit script is **safe to hand to the client to run themselves** — it's read-only and reads no
-data. That's a selling point: a security-conscious buyer doesn't have to give you DB credentials.
+The audit script is **safe to hand to the client to run themselves** — it's read-only: it reads catalog
+metadata, policy definitions included, and no application row. That's a selling point: a security-conscious buyer doesn't have to give you DB credentials.
 
 ## The 7 checks (what each one looks for, and how it is graded)
 
-1. **RLS disabled** (CRITICAL) — Postgres defaults RLS off → no row-level filter applies: a role with an effective SELECT, INSERT, UPDATE or DELETE privilege acts on every tenant's rows. Default grants vary by platform and configuration.
+1. **RLS disabled** (CRITICAL) — Postgres defaults RLS off → no RLS filter applies. Check which roles have effective SELECT, INSERT, UPDATE or DELETE privileges, and what cross-tenant operations those privileges permit. Default grants vary by platform and configuration.
 2. **RLS on, no policy** (MEDIUM) — roles subject to RLS get no row and can write none: nothing leaks. Flagged as a drift risk: an over-wide policy added later to restore access.
 3. **Permissive `USING(true)`** (CRITICAL) — RLS theatre: enabled, has a policy, and that policy filters no existing row for its command. HIGH when the check finds a matching restrictive expression. Verify the effective access, any explicit `WITH CHECK` included.
 4. **Write policy that accepts any row: `WITH CHECK (true)`** (CRITICAL, to verify) — the policy puts no tenant condition on written rows. Whether a cross-tenant write goes through also depends on the table grants, on the statement and on restrictive policies. A policy with `USING` and no `WITH CHECK` is not reported: PostgreSQL reuses `USING` as the check on written rows, so that policy is as good as its `USING`. A policy with no expression at all is reported apart (MEDIUM): it admits no row.
