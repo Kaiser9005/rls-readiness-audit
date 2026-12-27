@@ -1,0 +1,65 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>
+<title>Multi-Tenant RLS Readiness Audit — Demo Co (invented data)</title>
+<style>
+ body{font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1a1a2e;max-width:880px;margin:2rem auto;padding:0 1.5rem}
+ h1{font-size:1.6rem;margin:0 0 .2rem} .sub{color:#666;margin:0 0 1.5rem}
+ .verdict{background:#e67e22;color:#fff;padding:1rem 1.2rem;border-radius:8px;margin:1rem 0}
+ .verdict b{font-size:1.15rem} .cards{display:flex;gap:.8rem;margin:1.2rem 0}
+ .card{flex:1;background:#f7f7fb;border-radius:8px;padding:.9rem;text-align:center}
+ .card .n{font-size:1.9rem;font-weight:700} .card .lbl{font-size:.75rem;color:#666;letter-spacing:.5px}
+ h2{margin:1.6rem 0 .2rem;font-size:1.15rem} .cnt{color:#999;font-weight:400}
+ .blurb{color:#555;margin:.1rem 0 .6rem;font-size:.9rem}
+ table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.83rem;margin-bottom:.5rem}
+ th,td{overflow-wrap:break-word} tr,.blurb{break-inside:avoid} h2,.blurb{break-after:avoid}
+ th{text-align:left;background:#1a1a2e;color:#fff;padding:.4rem .5rem;font-weight:600}
+ td{padding:.4rem .5rem;border-bottom:1px solid #eee;vertical-align:top}
+ td.chk{font-family:ui-monospace,monospace;font-size:.78rem}
+ td.leak{color:#c0392b;font-weight:700}
+ td.obj{font-family:ui-monospace,monospace;font-size:.78rem} td.fix{font-family:ui-monospace,monospace;font-size:.75rem;color:#1a6}
+ .posture{background:#eef;border-radius:6px;padding:.6rem .9rem;font-size:.85rem;margin:.5rem 0}
+ .notice{border:2px dashed #1a1a2e;border-radius:6px;padding:.6rem .9rem;font-weight:600;margin:.5rem 0}
+ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid #eee;color:#888;font-size:.78rem}
+ @page{size:A4;margin:13mm 12mm}
+ @media print{html{font-size:12px} body{margin:0;padding:0;max-width:none;font-size:1rem} .verdict{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+   th,.card .n{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<h1>Multi-Tenant RLS Readiness Audit</h1>
+<p class=sub>Prepared for <b>Demo Co (invented data)</b> · 2026-12-27 · read-only catalog audit, plus operations run on a test database in a rolled-back transaction</p>
+<div class=notice>Sample report. The database audited here is invented for the demonstration (14 tables, two made-up tenants): no real company and no customer data. This report follows seven fixes made on a test copy, under a simulated tenant: it is not a complete isolation. What remains is for the owner to classify.</div>
+<div class=verdict><b>REVIEW NEEDED</b><br>No CRITICAL finding on the 7 checks; 2 HIGH findings to classify, verify and close before a second tenant onboards.</div>
+<div class=posture>14 tables; 14 RLS-enabled; 19 policies</div>
+<div class=cards><div class="card" style="border-top:4px solid #c0392b"><div class="n" style="color:#c0392b">0</div><div class="lbl">CRITICAL</div></div><div class="card" style="border-top:4px solid #e67e22"><div class="n" style="color:#e67e22">2</div><div class="lbl">HIGH</div></div><div class="card" style="border-top:4px solid #f1c40f"><div class="n" style="color:#f1c40f">2</div><div class="lbl">MEDIUM</div></div><div class="card" style="border-top:4px solid #3498db"><div class="n" style="color:#3498db">1</div><div class="lbl">INFO</div></div></div>
+<h2 style="color:#e67e22">HIGH <span class=cnt>(2)</span></h2><p class=blurb>Findings to verify: an isolation gap to classify, or a privilege-escalation surface. Verify before a second tenant onboards.</p><table><colgroup><col style="width:18%"><col style="width:21%"><col style="width:36%"><col style="width:25%"></colgroup><thead><tr><th>Check</th><th>Object</th><th>Why it matters</th><th>Suggested remediation</th></tr></thead><tbody><tr><td class=chk>no-tenant-column</td><td class=obj>public.<wbr>countries</td><td>No tenant discriminator column found (tenant_<wbr>id/<wbr>organization_<wbr>id/<wbr>org_<wbr>id/<wbr>account_<wbr>id/<wbr>company_<wbr>id/<wbr>workspace_<wbr>id) — to classify: global reference data, a table scoped through its parent (policy joining the parent table), a tenant column under another name, or un-scoped tenant data.<wbr> Catalog check only</td><td class=fix>If un-scoped tenant data: add a tenant column + policy.<wbr> If scoped through a parent: check the joining policy.<wbr> If shared reference: a read-all + admin-write policy.<wbr></td></tr><tr><td class=chk>using-true-restricted</td><td class=obj>public.<wbr>messages [messages_<wbr>all]</td><td>Permissive ALL policy has USING (true); 1 RESTRICTIVE policy(ies) with an expression cover the same command and roles (authenticated) — they may filter existing rows, but this check does not establish whether they narrow access, enforce tenant isolation or account for every applicable restriction: verify the isolation before a second tenant uses this table</td><td class=fix>Review the RESTRICTIVE expression(s); prefer a tenant predicate in the permissive policy itself</td></tr></tbody></table><h2 style="color:#f1c40f">MEDIUM <span class=cnt>(2)</span></h2><p class=blurb>A hardening gap (defense-in-depth) or drift risk. Schedule it.</p><table><colgroup><col style="width:18%"><col style="width:21%"><col style="width:36%"><col style="width:25%"></colgroup><thead><tr><th>Check</th><th>Object</th><th>Why it matters</th><th>Suggested remediation</th></tr></thead><tbody><tr><td class=chk>anon-write-grant</td><td class=obj>public.<wbr>contact_<wbr>requests</td><td>anon role holds a INSERT grant — revoke unless a public/<wbr>anon flow needs it</td><td class=fix>REVOKE INSERT ON public.<wbr>contact_<wbr>requests FROM anon;</td></tr><tr><td class=chk>rls-on-no-policy</td><td class=obj>public.<wbr>audit_<wbr>trail</td><td>RLS enabled but no policy defined — roles subject to RLS get no row and can write none, whatever their grants (superusers and BYPASSRLS roles are not subject to it, nor is the table owner unless FORCE ROW LEVEL SECURITY is set): not a leak; the risk is an over-wide policy added later to restore access</td><td class=fix>Add a tenant-scoped policy: USING (tenant_<wbr>id = &lt;your tenant predicate&gt;)</td></tr></tbody></table><h2 style="color:#3498db">INFO <span class=cnt>(1)</span></h2><p class=blurb>Posture metric, not a defect.</p><table><colgroup><col style="width:18%"><col style="width:21%"><col style="width:36%"><col style="width:25%"></colgroup><thead><tr><th>Check</th><th>Object</th><th>Why it matters</th><th>Suggested remediation</th></tr></thead><tbody><tr><td class=chk>implicit-with-check</td><td class=obj>public schema</td><td>3 permissive ALL/<wbr>UPDATE policies have no explicit WITH CHECK — PostgreSQL reuses their USING expression as the check on written rows: each of those USING expressions is also the write rule, to be reviewed as such (a USING (true) among them is reported by check 3)</td><td class=fix>none by itself; review the USING expressions</td></tr></tbody></table>
+<h2>Before and after the fixes <span class=cnt>(14 lines changed: 12 closed, 1 narrowed to own rows, 1 now works)</span></h2><p class=blurb>The same 48 lines were run before and after the fixes, on the same test database, by ordinary roles, in rolled-back transactions. The 34 others gave the same result, among them 15 operations of a tenant on its own data, accepted before and after. These lines prove nothing about another database.</p><table><colgroup><col style="width:5%"><col style="width:20%"><col style="width:29%"><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:13%"></colgroup><thead><tr><th>#</th><th>Table</th><th>Operation</th><th>Kind</th><th>Before</th><th>After</th><th>Reading</th></tr></thead><tbody><tr><td class=chk>8</td><td class=obj>tickets</td><td>INSERT an own row</td><td class=obj>own tenant</td><td class=obj>denied</td><td class=obj>accepted</td><td>now works</td></tr><tr><td class=chk>10</td><td class=obj>comments</td><td>plain INSERT of a row for B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>denied</td><td>closed</td></tr><tr><td class=chk>12</td><td class=obj>notes</td><td>plain INSERT of a row for B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>denied</td><td>closed</td></tr><tr><td class=chk>14</td><td class=obj>notes</td><td>UPDATE own rows into B, no WHERE</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>denied</td><td>closed</td></tr><tr><td class=chk>20</td><td class=obj>projects</td><td>rows of B visible</td><td class=obj>other tenant</td><td class=obj>2</td><td class=obj>0</td><td>closed</td></tr><tr><td class=chk>21</td><td class=obj>invoices_<wbr>legacy</td><td>rows of B visible</td><td class=obj>other tenant</td><td class=obj>2</td><td class=obj>0</td><td>closed</td></tr><tr><td class=chk>22</td><td class=obj>invoices_<wbr>legacy</td><td>INSERT a row for B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>denied</td><td>closed</td></tr><tr><td class=chk>27</td><td class=obj>bookmarks</td><td>rows of B visible</td><td class=obj>other tenant</td><td class=obj>2</td><td class=obj>0</td><td>closed</td></tr><tr><td class=chk>28</td><td class=obj>bookmarks</td><td>INSERT a row for B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>denied</td><td>closed</td></tr><tr><td class=chk>42</td><td class=obj>projects</td><td>rows visible with no tenant filter</td><td class=obj>all tenants</td><td class=obj>4</td><td class=obj>2</td><td>narrowed to own rows</td></tr><tr><td class=chk>45</td><td class=obj>invoices_<wbr>legacy</td><td>UPDATE rows of B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>no row</td><td>closed</td></tr><tr><td class=chk>48</td><td class=obj>bookmarks</td><td>UPDATE rows of B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>no row</td><td>closed</td></tr><tr><td class=chk>49</td><td class=obj>bookmarks</td><td>DELETE rows of B</td><td class=obj>other tenant</td><td class=obj>accepted</td><td class=obj>no row</td><td>closed</td></tr><tr><td class=chk>55</td><td class=obj>org_<wbr>customer_<wbr>count</td><td>count for B</td><td class=obj>other tenant</td><td class=obj>2</td><td class=obj>0</td><td>closed</td></tr></tbody></table>
+<footer>
+ <b>Method.</b> The audit inspects Postgres catalog metadata only (pg_class, pg_policies, pg_proc,
+ information_schema), policy definitions included. It reads no application row and modifies nothing. The 7 checks (two
+ of them in two variants) look for: RLS disabled; RLS enabled with no policy; permissive USING(true),
+ with or without a matching restrictive expression; write policies with WITH CHECK (true), and policies with
+ no expression; tables with no tenant column; SECURITY DEFINER functions with a mutable search_path;
+ anon write grants.<br><br>
+ <b>Limits.</b> Every finding is a <i>finding to verify</i>: a pattern worth a human's eyes,
+ not a demonstrated exposure — e.g. a USING(true) on a deliberately-shared reference table is
+ intentional, and a table with no tenant column may be isolated through its parent table. The
+ catalog shows neither that a read is isolated nor that a write goes through: only the operations listed
+ above, when present, report what a database really did. Whether an operation succeeds
+ depends on the command, on the table grants and on the way all the policies of the table combine.
+ The checks on tenant columns and on SECURITY DEFINER functions are catalog checks only. The 7 checks
+ do not see every way to write a permissive policy (an expression that is always true without being
+ the literal <code>true</code>, for instance). The value is the triaged shortlist and a suggested
+ remediation to adapt (the tenant predicate and the function signatures are yours to fill in), not a
+ verdict that replaces review. After fixes, re-run the same catalog checks, then verify the effective
+ access with read and write tests per role.<br><br>
+ <b>Not covered.</b> The audit does not look at: row data (never read); schemas other than
+ <code>public</code>; views and materialized views, and, for the checks on RLS status and on tenant
+ columns, partitioned and foreign tables; FORCE ROW LEVEL SECURITY, and what a table owner or a
+ BYPASSRLS role can do; the schemas held by a pinned search_path, and who may create objects in them;
+ grants other than the explicit table-level write grants to the <code>anon</code> role that the auditing
+ session can see (nothing held through another role or through PUBLIC, no
+ column-level grant, no grant of another role); who may execute a function; whether the expression
+ of a restrictive policy scopes by tenant; a permissive policy shared by several roles and narrowed
+ by one restrictive policy per role (reported as not narrowed — a known limit); storage, API keys,
+ authentication settings and application code.<br><br>
+ Audit by <a href="https://github.com/Kaiser9005">Kaiser9005</a>.
+</footer>
+</body></html>

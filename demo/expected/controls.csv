@@ -1,0 +1,16 @@
+40,"guard: current role is authenticated, neither superuser nor bypassrls",authenticated false false,authenticated false false,role check
+41,projects: own rows visible (control),2,2,own tenant
+42,projects: rows visible with no tenant filter,4,4,all tenants
+43,invoices_legacy: own rows visible (control),2,2,own tenant
+44,invoices_legacy: INSERT an own row (control),accepted,accepted,own tenant
+45,invoices_legacy: UPDATE rows of B,accepted,accepted,other tenant
+46,bookmarks: own rows visible (control),2,2,own tenant
+47,bookmarks: INSERT an own row (control),accepted,accepted,own tenant
+48,bookmarks: UPDATE rows of B,accepted,accepted,other tenant
+49,bookmarks: DELETE rows of B,accepted,accepted,other tenant
+50,comments: INSERT an own row (control),accepted,accepted,own tenant
+51,notes: INSERT an own row (control),accepted,accepted,own tenant
+52,"notes: UPDATE an own row, same tenant (control)",accepted,accepted,own tenant
+53,tickets: own rows visible (control),2,2,own tenant
+54,org_customer_count: count for the own organization (control),2,2,own tenant
+55,org_customer_count: count for B,2,2,other tenant

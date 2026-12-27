@@ -1,0 +1,32 @@
+0,"guard: current role is authenticated, neither superuser nor bypassrls",authenticated false false,authenticated false false,role check
+1,"customers (ALL, USING only): INSERT a row for B",denied,denied,other tenant
+2,"customers (ALL, USING only): UPDATE own rows into B, no WHERE",denied,denied,other tenant
+3,"customers (ALL, USING only): UPDATE one own row into B, WHERE on a column",denied,denied,other tenant
+4,"customers (ALL, USING only): INSERT an own row (control)",accepted,accepted,own tenant
+5,"orders (UPDATE, USING only): UPDATE own rows into B, no WHERE",denied,denied,other tenant
+6,"orders (UPDATE, USING only): UPDATE an own row, same tenant (control)",accepted,accepted,own tenant
+7,"tasks (ALL, explicit WITH CHECK): INSERT a row for B",denied,denied,other tenant
+8,"tickets (INSERT, no expression): INSERT an own row",denied,denied,own tenant
+9,"tickets (INSERT, no expression): INSERT a row for B",denied,denied,other tenant
+10,"comments (INSERT, WITH CHECK true): plain INSERT of a row for B",accepted,accepted,other tenant
+11,"comments (INSERT, WITH CHECK true): INSERT of a row for B with RETURNING",denied,denied,other tenant
+12,"notes (ALL, USING tenant, WITH CHECK true): plain INSERT of a row for B",accepted,accepted,other tenant
+13,"notes (ALL, USING tenant, WITH CHECK true): UPDATE one own row into B, WHERE on a column",denied,denied,other tenant
+14,"notes (ALL, USING tenant, WITH CHECK true): UPDATE own rows into B, no WHERE",accepted,accepted,other tenant
+15,documents (permissive tenant + RESTRICTIVE USING true): rows of B visible,0,0,other tenant
+16,documents (permissive tenant + RESTRICTIVE USING true): own rows visible (control),2,2,own tenant
+17,documents (permissive tenant + RESTRICTIVE USING true): INSERT a row for B,denied,denied,other tenant
+18,"audit_trail (RLS on, no policy): rows visible, any tenant",0,0,all tenants
+19,"audit_trail (RLS on, no policy): INSERT an own row",denied,denied,own tenant
+20,"projects (SELECT, USING true): rows of B visible",2,2,other tenant
+21,invoices_legacy (RLS off): rows of B visible,2,2,other tenant
+22,invoices_legacy (RLS off): INSERT a row for B,accepted,accepted,other tenant
+23,messages (permissive USING true + RESTRICTIVE tenant): rows of B visible,0,0,other tenant
+24,messages (permissive USING true + RESTRICTIVE tenant): own rows visible (control),2,2,own tenant
+25,messages (permissive USING true + RESTRICTIVE tenant): INSERT a row for B,denied,denied,other tenant
+26,messages (permissive USING true + RESTRICTIVE tenant): INSERT an own row (control),accepted,accepted,own tenant
+27,"bookmarks (ALL, USING true, no WITH CHECK): rows of B visible",2,2,other tenant
+28,"bookmarks (ALL, USING true, no WITH CHECK): INSERT a row for B",accepted,accepted,other tenant
+29,"guard: current role is anon, neither superuser nor bypassrls",anon false false,anon false false,role check
+30,contact_requests (INSERT grant to anon + INSERT policy): anon INSERT a row,accepted,accepted,anonymous role
+31,customers (no grant to anon): anon INSERT a row (control),denied,denied,anonymous role

@@ -1,0 +1,49 @@
+n,table,operation,kind,before,after,reading
+0,guard,"current role is authenticated, neither superuser nor bypassrls",role check,authenticated false false,authenticated false false,role check
+1,customers,INSERT a row for B,other tenant,denied,denied,unchanged
+2,customers,"UPDATE own rows into B, no WHERE",other tenant,denied,denied,unchanged
+3,customers,"UPDATE one own row into B, WHERE on a column",other tenant,denied,denied,unchanged
+4,customers,INSERT an own row (control),own tenant,accepted,accepted,still works
+5,orders,"UPDATE own rows into B, no WHERE",other tenant,denied,denied,unchanged
+6,orders,"UPDATE an own row, same tenant (control)",own tenant,accepted,accepted,still works
+7,tasks,INSERT a row for B,other tenant,denied,denied,unchanged
+8,tickets,INSERT an own row,own tenant,denied,accepted,now works
+9,tickets,INSERT a row for B,other tenant,denied,denied,unchanged
+10,comments,plain INSERT of a row for B,other tenant,accepted,denied,closed
+11,comments,INSERT of a row for B with RETURNING,other tenant,denied,denied,unchanged
+12,notes,plain INSERT of a row for B,other tenant,accepted,denied,closed
+13,notes,"UPDATE one own row into B, WHERE on a column",other tenant,denied,denied,unchanged
+14,notes,"UPDATE own rows into B, no WHERE",other tenant,accepted,denied,closed
+15,documents,rows of B visible,other tenant,0,0,unchanged
+16,documents,own rows visible (control),own tenant,2,2,still works
+17,documents,INSERT a row for B,other tenant,denied,denied,unchanged
+18,audit_trail,"rows visible, any tenant",all tenants,0,0,unchanged
+19,audit_trail,INSERT an own row,own tenant,denied,denied,unchanged
+20,projects,rows of B visible,other tenant,2,0,closed
+21,invoices_legacy,rows of B visible,other tenant,2,0,closed
+22,invoices_legacy,INSERT a row for B,other tenant,accepted,denied,closed
+23,messages,rows of B visible,other tenant,0,0,unchanged
+24,messages,own rows visible (control),own tenant,2,2,still works
+25,messages,INSERT a row for B,other tenant,denied,denied,unchanged
+26,messages,INSERT an own row (control),own tenant,accepted,accepted,still works
+27,bookmarks,rows of B visible,other tenant,2,0,closed
+28,bookmarks,INSERT a row for B,other tenant,accepted,denied,closed
+29,guard,"current role is anon, neither superuser nor bypassrls",role check,anon false false,anon false false,role check
+30,contact_requests,anon INSERT a row,anonymous role,accepted,accepted,unchanged
+31,customers,anon INSERT a row (control),anonymous role,denied,denied,unchanged
+40,guard,"current role is authenticated, neither superuser nor bypassrls",role check,authenticated false false,authenticated false false,role check
+41,projects,own rows visible (control),own tenant,2,2,still works
+42,projects,rows visible with no tenant filter,all tenants,4,2,narrowed to own rows
+43,invoices_legacy,own rows visible (control),own tenant,2,2,still works
+44,invoices_legacy,INSERT an own row (control),own tenant,accepted,accepted,still works
+45,invoices_legacy,UPDATE rows of B,other tenant,accepted,no row,closed
+46,bookmarks,own rows visible (control),own tenant,2,2,still works
+47,bookmarks,INSERT an own row (control),own tenant,accepted,accepted,still works
+48,bookmarks,UPDATE rows of B,other tenant,accepted,no row,closed
+49,bookmarks,DELETE rows of B,other tenant,accepted,no row,closed
+50,comments,INSERT an own row (control),own tenant,accepted,accepted,still works
+51,notes,INSERT an own row (control),own tenant,accepted,accepted,still works
+52,notes,"UPDATE an own row, same tenant (control)",own tenant,accepted,accepted,still works
+53,tickets,own rows visible (control),own tenant,2,2,still works
+54,org_customer_count,count for the own organization (control),own tenant,2,2,still works
+55,org_customer_count,count for B,other tenant,2,0,closed
