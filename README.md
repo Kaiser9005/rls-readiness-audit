@@ -23,7 +23,7 @@ psql "$DATABASE_URL" -X -q -t --csv -f audit/rls_audit.sql > findings.csv
 python3 report/generate_report.py findings.csv --client "Client Name" --out client-rls-audit.html
 
 # 3) Open client-rls-audit.html → Print → Save as PDF  (or: --pdf if weasyprint/wkhtmltopdf installed)
-#    Send the PDF. For the $1,500 tier, write the remediation migrations + re-run to prove closure.
+#    Send the PDF. For the $1,500 tier, write the remediation migrations + re-run the same checks.
 ```
 
 The audit script is **safe to hand to the client to run themselves** — it's read-only and reads no
@@ -43,7 +43,7 @@ data. That's a selling point: a security-conscious buyer doesn't have to give yo
 
 A finding flags a **pattern worth a human's eyes**, not a guaranteed bug. A deliberate `USING(true)`
 on shared reference data is intentional, and a table with no tenant column may be isolated through
-its parent — the report says so. The deliverable's value is the **triaged shortlist + exact remediation SQL + the
+its parent — the report says so. The deliverable's value is the **triaged shortlist + suggested remediation SQL + the
 judgment to tell a real leak from an intentional one**, plus a re-runnable script for CI. That candor
 is what separates this from a scanner that dumps 200 false positives.
 

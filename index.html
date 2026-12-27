@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-Tenant RLS Readiness Audit — find the tenant-data leaks before your customers do</title>
-<meta name="description" content="A fixed-fee, read-only audit of your Postgres/Supabase multi-tenant isolation. Find the cross-tenant leaks before launch. Deliverable: a triaged report with exact remediation SQL.">
+<meta name="description" content="A fixed-fee, read-only audit of your Postgres/Supabase multi-tenant isolation. Find the cross-tenant leaks before launch. Deliverable: a triaged report with suggested remediation SQL.">
 <style>
  :root{--ink:#1a1a2e;--accent:#27ae60;--crit:#c0392b;--bg:#f7f7fb}
  *{box-sizing:border-box} body{font:16px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);margin:0}
@@ -37,7 +37,7 @@
 <header><div class="wrap">
   <h1>Find the tenant-data leaks <em>before</em> your customers do.</h1>
   <p>A fixed-fee, read-only audit of your Postgres / Supabase multi-tenant isolation. You get a
-     triaged report with the exact remediation SQL — not a 40-page PDF nobody reads.</p>
+     triaged report with suggested remediation SQL — not a 40-page PDF nobody reads.</p>
   <a class="cta" href="#book">Book an audit</a>
   <a class="cta alt" href="#what">See what you get</a>
 </div></header>
@@ -67,7 +67,7 @@
   </ul>
   <div class="honest"><strong>Honest about what a finding is.</strong> Each finding flags a
   <em>pattern worth a human's eyes</em>, not a guaranteed bug — a deliberate <code>USING(true)</code>
-  on shared reference data is fine, for instance. The value is a triaged shortlist + exact
+  on shared reference data is fine, for instance. The value is a triaged shortlist + suggested
   remediation SQL + the judgment to tell a real leak from an intentional one. You can re-run the
   audit after fixes to confirm closure.</div>
 </div></section>
@@ -75,10 +75,10 @@
 <section id="deliver"><div class="wrap">
   <h2>What you get</h2>
   <div class="grid">
-    <div class="card"><h3>📋 A triaged report</h3><p>Findings grouped CRITICAL → HIGH → MEDIUM, each with the object, why it matters, and the exact fix. A clear launch-readiness verdict on the cover.</p></div>
-    <div class="card"><h3>🔧 Copy-paste remediation SQL</h3><p>Every finding ships with the precise <code>ALTER</code>/<code>CREATE POLICY</code> to close it — not "consult a specialist".</p></div>
+    <div class="card"><h3>📋 A triaged report</h3><p>Findings grouped CRITICAL → HIGH → MEDIUM, each with the object, why it matters, and a suggested fix. The cover says what to verify before launch.</p></div>
+    <div class="card"><h3>🔧 Suggested remediation</h3><p>Every finding comes with a suggested fix: SQL to adapt (the tenant predicate and the function signatures are yours to fill in), or what to classify first.</p></div>
     <div class="card"><h3>🔒 Read-only + safe on prod</h3><p>The audit reads catalog metadata only (<code>pg_policies</code>, <code>pg_class</code>). It never reads, writes, or changes your data or policies.</p></div>
-    <div class="card"><h3>🔁 Re-runnable</h3><p>You keep the audit script. Re-run it in CI after every migration to catch isolation regressions before they ship.</p></div>
+    <div class="card"><h3>🔁 Re-runnable</h3><p>You keep the audit script. Re-run it in CI after every migration to catch these patterns when they come back.</p></div>
   </div>
 </div></section>
 
@@ -86,9 +86,9 @@
   <h2>Pricing</h2>
   <div class="price">
     <div class="tier"><div class="amt">$500</div><div class="per">Audit — fixed fee</div>
-      <ul><li>Full 7-check audit of your live schema</li><li>Triaged report (HTML + PDF)</li><li>Remediation SQL for every finding</li><li>The re-runnable audit script, yours to keep</li><li>Same week</li></ul></div>
+      <ul><li>Full 7-check audit of your live schema</li><li>Triaged report (HTML + PDF)</li><li>Suggested remediation for every finding</li><li>The re-runnable audit script, yours to keep</li><li>Same week</li></ul></div>
     <div class="tier feature"><div class="amt">$1,500</div><div class="per">Audit + fix — fixed fee</div>
-      <ul><li>Everything in the audit</li><li>I write + PR the remediation migrations</li><li>Before/after re-audit proving closure</li><li>A CI check so regressions can't re-ship</li><li>1 follow-up review</li></ul></div>
+      <ul><li>Everything in the audit</li><li>I write + PR the remediation migrations</li><li>Before/after re-audit, same checks</li><li>A CI check that re-runs the audit</li><li>1 follow-up review</li></ul></div>
   </div>
   <p style="margin-top:1.2rem"><a class="cta" href="https://github.com/Kaiser9005">Book an audit — DM me on GitHub →</a></p>
   <p style="font-size:.85rem;color:#888">Open an issue or start a discussion on any of my repos, or reach me through my <a href="https://github.com/Kaiser9005">GitHub profile</a>. (Dedicated booking email coming soon.)</p>
