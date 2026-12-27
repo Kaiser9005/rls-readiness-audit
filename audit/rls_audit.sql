@@ -76,7 +76,8 @@ c2 AS (
 -- permissive USING(true) is only as open as the RESTRICTIVE policies leave it. "narrowing" counts
 -- the RESTRICTIVE policies of the same table that carry an expression other than `true`, cover the
 -- same command (ALL, or the very command) and apply to all the roles of the permissive policy.
--- On an ALL or UPDATE policy with no WITH CHECK, USING(true) also governs written rows.
+-- On an ALL or UPDATE policy with no WITH CHECK, USING(true) also governs written rows (the demo
+-- table "bookmarks" exercises that case).
 c3_base AS (
   SELECT p.schemaname, p.tablename, p.policyname, p.cmd, p.roles,
          (SELECT count(*)
@@ -127,7 +128,7 @@ c3b AS (
 -- A policy can isolate reads correctly (tenant-scoped USING, or a separate SELECT policy) and
 -- still carry WITH CHECK (true): the role may then INSERT a row for another tenant, or UPDATE its
 -- own rows into another tenant. Read-isolation without write-isolation is a cross-tenant write hole.
--- Observed on an invented test database (PostgreSQL 15): when the statement
+-- Observed on the demo database (../demo, PostgreSQL 15, operations 10 to 14): when the statement
 -- also READS the row (WHERE on a column, RETURNING), PostgreSQL checks the new row against the
 -- SELECT policies too. That narrows the hole (a filtered UPDATE, an INSERT ... RETURNING are
 -- refused) but does not close it (a plain INSERT, an UPDATE that reads no column are accepted).
@@ -152,7 +153,7 @@ c4 AS (
 -- WITH CHECK, or any other policy with neither USING nor WITH CHECK. Such a policy admits no row
 -- by itself: the command works only through another policy, or fails. It is not a leak; it is a
 -- policy that does not do what its author expected, and the risk is an over-wide replacement.
--- Observed on an invented test database (PostgreSQL 15): an INSERT policy with no
+-- Observed on the demo database (../demo, PostgreSQL 15, operations 8 and 9): an INSERT policy with no
 -- WITH CHECK refuses every insert, own tenant included.
 c4b AS (
   SELECT 'MEDIUM' sev, 'policy-no-expression' chk,

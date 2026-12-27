@@ -97,10 +97,14 @@
 <section id="proof"><div class="wrap">
   <h2>Why me</h2>
   <div class="proof">
-   Every check was run on an invented two-tenant database, PostgreSQL 15, with positive and negative
-   cases. For the policy checks, reads and writes run by ordinary roles showed what that database does
-   with each policy shape, and the checks are graded from it. Nothing here was measured on a customer's
-   database. A miniature of the tenant-isolation pattern:
+   Every check has a positive and a negative case on an invented two-tenant database, in
+   <a href="https://github.com/Kaiser9005/rls-readiness-audit/tree/main/demo"><code>demo/</code></a>. Reads and
+   writes run by ordinary roles on PostgreSQL 15 show what that database does with each policy shape; the
+   expected outputs are in the same folder, so anyone can replay them. Nothing here was measured on a
+   customer's database.<br><br>
+   See a <a href="demo/reports/sample-report.html">sample report</a> and the
+   <a href="demo/reports/sample-report-after-fixes.html">same database after seven fixes</a>. A miniature of the
+   tenant-isolation pattern:
    <a href="https://github.com/Kaiser9005/fastapi-supabase-multitenant-starter">fastapi-supabase-multitenant-starter</a>.
   </div>
 </div></section>

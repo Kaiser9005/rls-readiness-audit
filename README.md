@@ -4,13 +4,14 @@ A fixed-fee, read-only audit of a Postgres / Supabase multi-tenant isolation pos
 the **delivery kit**: the sales landing page, the audit engine, and the report generator. Priced
 against the $1,500–5,000 security-consultant anchor as a focused **$500 audit / $1,500 audit+fix**.
 
-## The three pieces
+## The pieces
 
 | File | Role |
 |---|---|
 | `index.html` | the **landing / sales page** — outcome-framed, honest about what a finding is, priced vs the consultant anchor. CTA routes to GitHub (DM / issues) — no email exposed; add a booking email later. Host on GitHub Pages / Netlify / anywhere static. |
 | `audit/rls_audit.sql` | the **audit engine** — read-only, runs against the buyer's live DB, emits findings. Inspects catalog metadata only; never touches row data or policies. |
 | `report/generate_report.py` | the **report generator** — turns the audit's CSV output into a client-grade HTML report (→ Print-to-PDF, or `--pdf` with weasyprint/wkhtmltopdf). |
+| `demo/` | the **demonstration** — an invented database, the operations run on it, the expected outputs and three sample reports. |
 
 ## Delivering an audit, end to end
 
@@ -48,10 +49,11 @@ is what separates this from a scanner that dumps 200 false positives.
 
 ## How it was tested
 
-Every check was run on an invented two-tenant database, PostgreSQL 15, with positive and negative
-cases. For the policy checks, reads and writes run by ordinary roles showed what that database does
-with each policy shape, and the checks are graded from it. Checks 5 and 6 are catalog checks only.
-Nothing here was measured on a customer's database. A miniature of the tenant-isolation pattern:
+Every check has a positive and a negative case on an invented two-tenant database, in [`demo/`](demo/).
+Reads and writes run by ordinary roles on PostgreSQL 15 show what that database does with each policy
+shape; the expected outputs are in the same folder, so anyone can replay them. Checks 5 and 6 are
+catalog checks only. Nothing here was measured on a customer's database. A miniature of the
+tenant-isolation pattern:
 [fastapi-supabase-multitenant-starter](https://github.com/Kaiser9005/fastapi-supabase-multitenant-starter).
 
 ## To publish as a public lead-magnet (optional, you decide)
