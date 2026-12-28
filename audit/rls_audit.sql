@@ -10,6 +10,9 @@
 --     A permissive USING (true) with a matching RESTRICTIVE expression is reported apart (HIGH, to
 --     classify: the check does not establish whether that expression narrows access by tenant).
 --   * policies that define no expression at all are reported apart (they admit no row).
+--   * the audit now runs in one read-only transaction, with search_path set to pg_catalog, pg_temp.
+--     Before that, a user allowed to create functions in a schema of your path could have had one of them run
+--     with your rights when you launched the audit.
 --
 -- WHAT IT DOES: read-only. Inspects your live schema's RLS posture and emits one findings table.
 -- It never writes, never changes a policy, never reads row DATA — only catalog metadata
@@ -20,6 +23,9 @@
 --   psql "$DATABASE_URL" -X -q -t --csv -f rls_audit.sql > findings.csv  # for the report generator
 --   (--csv quotes fields properly; the older "-t -A -F','" form breaks on any comma in a policy
 --    name or in a finding's text.)
+--   Run it in a fresh session, outside any transaction: it opens and commits its own.
+--   psql is the tested way. In a web SQL editor, remove the \set line and issue ROLLBACK after an
+--   error. An editor that shows only the last statement's result will show no finding: use psql.
 --
 -- The 7 checks below look for catalog patterns that can expose tenant data, or that deserve a
 -- review. Checks 3 and 4 each have a second variant, so the output can carry 9 check names.
@@ -34,6 +40,11 @@
 --           INFO      = posture metric, not a defect.
 
 \set ON_ERROR_STOP on
+
+-- Read-only, and only the built-in functions and operators of pg_catalog are found by name: a function
+-- such as public.array_position(text[], text), created by someone else, is never called.
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL search_path = pg_catalog, pg_temp;
 
 -- A single UNION-ALL result set: (severity, check, object, detail, remediation).
 WITH
@@ -261,3 +272,5 @@ FROM (
 -- Sorted on the INPUT columns (sev, chk, obj): "check" is a reserved word, and sorting on the output
 -- alias stops PostgreSQL 15 with 'syntax error at or near "check"'.
 ORDER BY array_position(ARRAY['CRITICAL','HIGH','MEDIUM','INFO'], sev), chk, obj;
+
+COMMIT;
